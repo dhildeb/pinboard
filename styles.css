@@ -69,8 +69,75 @@ button { cursor: pointer; }
   background: var(--ink);
 }
 
+.boards-section {
+  margin-top: 34px;
+}
+
+.boards-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: #70695d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.boards-heading button {
+  width: 26px;
+  height: 26px;
+  border: 1px solid #cfc7b5;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  color: #555044;
+  font-size: 19px;
+  line-height: 20px;
+}
+
+.board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.board-list-item {
+  width: 100%;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  border-radius: 4px;
+  padding: 0 10px;
+  background: transparent;
+  color: #77715f;
+  text-align: left;
+  font-size: 13px;
+}
+
+.board-list-item.active {
+  color: var(--ink);
+  background: #ded8c7;
+  font-weight: 700;
+}
+
+.board-list-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: #c99a62;
+  box-shadow: 0 0 0 1px rgba(70, 52, 34, 0.12);
+}
+
+.board-list-dot.sage { background: #879f7a; }
+.board-list-dot.blue { background: #7e9fab; }
+.board-list-dot.rose { background: #b48b89; }
+
 .composer {
-  margin-top: 68px;
+  margin-top: 28px;
 }
 
 .composer label {
@@ -176,6 +243,46 @@ button { cursor: pointer; }
   font-weight: 600;
 }
 
+.board-name {
+  max-width: 360px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  padding: 0 2px 3px;
+  background: transparent;
+  color: var(--ink);
+  font-family: Georgia, serif;
+  font-size: 28px;
+  line-height: 1;
+  font-weight: 600;
+  outline: none;
+}
+
+.board-name:focus {
+  border-bottom-color: #aaa393;
+}
+
+.board-colors {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.color-swatch {
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border: 1px solid rgba(70, 52, 34, 0.22);
+  border-radius: 50%;
+  background: #c99a62;
+}
+
+.color-swatch.sage { background: #879f7a; }
+.color-swatch.blue { background: #7e9fab; }
+.color-swatch.rose { background: #b48b89; }
+.color-swatch.active {
+  box-shadow: 0 0 0 2px #ece8dd, 0 0 0 3px #686254;
+}
+
 .toolbar-actions { display: flex; gap: 8px; }
 
 .tool-button, .icon-button {
@@ -236,6 +343,21 @@ button { cursor: pointer; }
   box-shadow:
     inset 0 0 30px rgba(79, 48, 24, 0.18),
     0 3px 12px rgba(67, 58, 43, 0.12);
+}
+
+.board.sage {
+  background-color: #879f7a;
+  border-color: #65745b;
+}
+
+.board.blue {
+  background-color: #7e9fab;
+  border-color: #5d7380;
+}
+
+.board.rose {
+  background-color: #b48b89;
+  border-color: #80615f;
 }
 
 .connections {
@@ -341,17 +463,28 @@ button { cursor: pointer; }
 }
 
 .note-text {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 31px;
+  bottom: 22px;
+  box-sizing: border-box;
   margin: 0;
   font-family: "Permanent Marker", cursive;
-  font-size: 19px;
   line-height: 1.28;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+  overflow-x: hidden;
+  scrollbar-width: thin;
 }
 
 .note-editor {
-  width: 100%;
-  height: calc(100% - 8px);
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 31px;
+  bottom: 22px;
+  box-sizing: border-box;
   resize: none;
   border: 0;
   outline: 2px solid rgba(184, 73, 57, 0.35);
@@ -362,6 +495,7 @@ button { cursor: pointer; }
   font-size: 19px;
   line-height: 1.28;
   overflow-wrap: anywhere;
+  scrollbar-width: thin;
 }
 
 .resize-handle {
@@ -429,6 +563,7 @@ button { cursor: pointer; }
   .board-toolbar h1 { font-size: 22px; }
   .board { min-height: 480px; }
   .note { width: 170px; min-height: 130px; padding: 27px 16px 18px; }
-  .note-text { font-size: 16px; }
+  .note-text { left: 16px; right: 16px; top: 27px; bottom: 18px; }
+  .note-editor { left: 16px; right: 16px; top: 27px; bottom: 18px; }
   .tool-button span { display: none; }
 }

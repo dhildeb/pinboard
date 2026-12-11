@@ -8,8 +8,14 @@ const deleteButton = document.querySelector("#delete-button");
 const noteCount = document.querySelector("#note-count");
 const emptyState = document.querySelector("#empty-state");
 const toast = document.querySelector("#toast");
+const boardList = document.querySelector("#board-list");
+const addBoardButton = document.querySelector("#add-board");
+const boardNameInput = document.querySelector("#board-name");
+const boardColors = document.querySelector("#board-colors");
 
 const STORAGE_KEY = "pinboard-state";
+let boards = [];
+let activeBoardId = null;
 let notes = [];
 let connections = [];
 let selectedId = null;
@@ -23,27 +29,140 @@ function makeId() {
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && Array.isArray(saved.boards) && saved.boards.length) {
+      boards = saved.boards.map((boardItem) => ({
+        ...boardItem,
+        notes: Array.isArray(boardItem.notes) ? boardItem.notes.map((note) => ({
+          ...note,
+          width: note.width || 210,
+          height: note.height || 155,
+        })) : [],
+        connections: Array.isArray(boardItem.connections) ? boardItem.connections : [],
+        color: boardItem.color || "cork",
+      }));
+      activeBoardId = saved.activeBoardId && boards.some((item) => item.id === saved.activeBoardId)
+        ? saved.activeBoardId
+        : boards[0].id;
+      syncActiveBoard();
+      return;
+    }
     if (saved && Array.isArray(saved.notes)) {
-      notes = saved.notes.map((note) => ({
+      const migratedNotes = saved.notes.map((note) => ({
         ...note,
         width: note.width || 210,
         height: note.height || 155,
       }));
-      connections = Array.isArray(saved.connections) ? saved.connections : [];
+      boards = [{
+        id: makeId(),
+        name: "My board",
+        color: "cork",
+        notes: migratedNotes,
+        connections: Array.isArray(saved.connections) ? saved.connections : [],
+      }];
+      activeBoardId = boards[0].id;
+      syncActiveBoard();
       return;
     }
   } catch (_) {}
 
-  notes = [
+  const firstNotes = [
     { id: makeId(), text: "Ship the first version", x: 12, y: 18, rotation: -3, color: 0 },
     { id: makeId(), text: "Ask for honest feedback", x: 52, y: 14, rotation: 2, color: 1 },
     { id: makeId(), text: "Keep it simple,\nmake it useful.", x: 31, y: 55, rotation: -1, color: 2 },
   ];
-  connections = [];
+  boards = [{
+    id: makeId(),
+    name: "My board",
+    color: "cork",
+    notes: firstNotes,
+    connections: [],
+  }];
+  activeBoardId = boards[0].id;
+  syncActiveBoard();
 }
 
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ notes, connections }));
+  syncActiveBoardData();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ boards, activeBoardId }));
+}
+
+function syncActiveBoard() {
+  const active = boards.find((item) => item.id === activeBoardId) || boards[0];
+  activeBoardId = active.id;
+  notes = active.notes;
+  connections = active.connections;
+}
+
+function syncActiveBoardData() {
+  const active = boards.find((item) => item.id === activeBoardId);
+  if (!active) return;
+  active.notes = notes;
+  active.connections = connections;
+}
+
+function currentBoard() {
+  return boards.find((item) => item.id === activeBoardId);
+}
+
+function renderBoardList() {
+  boardList.innerHTML = "";
+  boards.forEach((boardItem) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `board-list-item${boardItem.id === activeBoardId ? " active" : ""}`;
+    button.innerHTML = `<span class="board-list-dot ${boardItem.color || "cork"}"></span><span></span>`;
+    button.querySelector("span:last-child").textContent = boardItem.name;
+    button.addEventListener("click", () => switchBoard(boardItem.id));
+    boardList.appendChild(button);
+  });
+}
+
+function applyActiveBoard() {
+  const active = currentBoard();
+  if (!active) return;
+  boardNameInput.value = active.name;
+  board.classList.remove("cork", "sage", "blue", "rose");
+  board.classList.add(active.color || "cork");
+  board.querySelectorAll(".note").forEach((element) => element.remove());
+  notes.forEach(renderNote);
+  selectedId = null;
+  connectFromId = null;
+  connectButton.classList.remove("active");
+  boardColors.querySelectorAll(".color-swatch").forEach((swatch) => {
+    swatch.classList.toggle("active", swatch.dataset.color === (active.color || "cork"));
+  });
+  updateCount();
+  requestAnimationFrame(renderConnections);
+}
+
+function switchBoard(id) {
+  syncActiveBoardData();
+  activeBoardId = id;
+  syncActiveBoard();
+  saveState();
+  renderBoardList();
+  applyActiveBoard();
+  showToast(`Opened ${currentBoard().name}`);
+}
+
+function addBoard() {
+  syncActiveBoardData();
+  const boardItem = {
+    id: makeId(),
+    name: `Board ${boards.length + 1}`,
+    color: "cork",
+    notes: [],
+    connections: [],
+  };
+  boards.push(boardItem);
+  activeBoardId = boardItem.id;
+  syncActiveBoard();
+  saveState();
+  renderBoardList();
+  applyActiveBoard();
+  boardNameInput.focus();
+  boardNameInput.select();
+  showToast("New board created");
 }
 
 function showToast(message) {
@@ -114,6 +233,7 @@ function renderNote(note) {
   `;
   element.querySelector(".note-text").textContent = note.text;
   board.appendChild(element);
+  fitNoteText(element);
 
   element.addEventListener("pointerdown", startDrag);
   element.querySelector(".resize-handle").addEventListener("pointerdown", (event) => {
@@ -139,6 +259,51 @@ function renderNote(note) {
   });
 }
 
+function fitNoteText(element) {
+  const textElement = element.querySelector(".note-text");
+  if (!textElement) return;
+  textElement.style.overflow = "hidden";
+
+  let low = 13;
+  let high = 26;
+  let fitted = 13;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const size = (low + high) / 2;
+    textElement.style.fontSize = `${size}px`;
+    const fits = textElement.scrollHeight <= textElement.clientHeight &&
+      textElement.scrollWidth <= textElement.clientWidth;
+    if (fits) {
+      fitted = size;
+      low = size;
+    } else {
+      high = size;
+    }
+  }
+
+  textElement.style.fontSize = `${Math.floor(fitted)}px`;
+  if (textElement.scrollHeight > textElement.clientHeight) {
+    textElement.style.overflowY = "auto";
+  }
+}
+
+function fitEditorText(editor, element) {
+  let low = 13;
+  let high = 26;
+  let fitted = 13;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const size = (low + high) / 2;
+    editor.style.fontSize = `${size}px`;
+    if (editor.scrollHeight <= editor.clientHeight &&
+      editor.scrollWidth <= editor.clientWidth) {
+      fitted = size;
+      low = size;
+    } else {
+      high = size;
+    }
+  }
+  editor.style.fontSize = `${Math.floor(fitted)}px`;
+}
+
 function beginEdit(note, element) {
   const textElement = element.querySelector(".note-text");
   if (element.querySelector(".note-editor")) return;
@@ -147,6 +312,7 @@ function beginEdit(note, element) {
   editor.className = "note-editor";
   editor.value = note.text;
   textElement.replaceWith(editor);
+  fitEditorText(editor, element);
   editor.focus();
   editor.setSelectionRange(editor.value.length, editor.value.length);
 
@@ -162,10 +328,12 @@ function beginEdit(note, element) {
     replacement.className = "note-text";
     replacement.textContent = note.text;
     editor.replaceWith(replacement);
+    fitNoteText(element);
     saveState();
   }
 
   editor.addEventListener("blur", () => finish(true));
+  editor.addEventListener("input", () => fitEditorText(editor, element));
   editor.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -244,6 +412,7 @@ function startResize(event, note, element) {
     note.height = Math.round(height);
     element.style.width = `${note.width}px`;
     element.style.height = `${note.height}px`;
+    fitNoteText(element);
     renderConnections();
   }
 
@@ -357,6 +526,36 @@ noteInput.addEventListener("keydown", (event) => {
 });
 deleteButton.addEventListener("click", removeSelected);
 clearButton.addEventListener("click", clearBoard);
+addBoardButton.addEventListener("click", addBoard);
+boardNameInput.addEventListener("input", () => {
+  const active = currentBoard();
+  if (!active) return;
+  active.name = boardNameInput.value.trim() || "Untitled board";
+  renderBoardList();
+  saveState();
+});
+boardNameInput.addEventListener("blur", () => {
+  const active = currentBoard();
+  if (!active) return;
+  active.name = boardNameInput.value.trim() || "Untitled board";
+  boardNameInput.value = active.name;
+  renderBoardList();
+  saveState();
+});
+boardColors.addEventListener("click", (event) => {
+  const swatch = event.target.closest(".color-swatch");
+  if (!swatch) return;
+  const active = currentBoard();
+  if (!active) return;
+  active.color = swatch.dataset.color;
+  board.classList.remove("cork", "sage", "blue", "rose");
+  board.classList.add(active.color);
+  boardColors.querySelectorAll(".color-swatch").forEach((item) => {
+    item.classList.toggle("active", item === swatch);
+  });
+  renderBoardList();
+  saveState();
+});
 connectButton.addEventListener("click", () => {
   connectButton.classList.toggle("active");
   connectFromId = null;
@@ -371,9 +570,17 @@ board.addEventListener("click", (event) => {
   }
 });
 
-window.addEventListener("resize", renderConnections);
+window.addEventListener("resize", () => {
+  document.querySelectorAll(".note").forEach(fitNoteText);
+  renderConnections();
+});
 
 loadState();
-notes.forEach(renderNote);
-updateCount();
-requestAnimationFrame(renderConnections);
+renderBoardList();
+applyActiveBoard();
+
+if (document.fonts?.ready) {
+  document.fonts.ready.then(() => {
+    document.querySelectorAll(".note").forEach(fitNoteText);
+  });
+}

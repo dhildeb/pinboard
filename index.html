@@ -19,6 +19,14 @@
           <span>PINBOARD</span>
         </a>
 
+        <div class="boards-section">
+          <div class="boards-heading">
+            <span>Boards</span>
+            <button id="add-board" type="button" aria-label="Add board">+</button>
+          </div>
+          <div id="board-list" class="board-list"></div>
+        </div>
+
         <div class="composer">
           <label for="note-input">New thought</label>
           <textarea id="note-input" maxlength="180" placeholder="Type something worth remembering..."></textarea>
@@ -38,7 +46,13 @@
         <div class="board-toolbar">
           <div>
             <p class="eyebrow">MY WORKSPACE</p>
-            <h1>Ideas &amp; connections</h1>
+            <input id="board-name" class="board-name" value="My board" aria-label="Board name" maxlength="40" />
+            <div id="board-colors" class="board-colors" aria-label="Board background color">
+              <button type="button" class="color-swatch cork active" data-color="cork" aria-label="Cork color"></button>
+              <button type="button" class="color-swatch sage" data-color="sage" aria-label="Sage color"></button>
+              <button type="button" class="color-swatch blue" data-color="blue" aria-label="Blue color"></button>
+              <button type="button" class="color-swatch rose" data-color="rose" aria-label="Rose color"></button>
+            </div>
           </div>
           <div class="toolbar-actions">
             <button id="connect-button" class="tool-button" type="button" title="Connect notes">
