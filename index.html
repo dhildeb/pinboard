@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pinboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700&family=Permanent+Marker&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="Pinboard home">
+          <span class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </span>
+          <span>PINBOARD</span>
+        </a>
+
+        <div class="composer">
+          <label for="note-input">New thought</label>
+          <textarea id="note-input" maxlength="180" placeholder="Type something worth remembering..."></textarea>
+          <button id="add-note" class="add-button" type="button">
+            <span class="plus">+</span>
+            <span>Pin to board</span>
+          </button>
+        </div>
+
+        <div class="sidebar-footer">
+          <button id="clear-board" class="clear-button" type="button">Clear board</button>
+          <span id="note-count">0 notes</span>
+        </div>
+      </aside>
+
+      <section class="board-area" aria-label="Corkboard">
+        <div class="board-toolbar">
+          <div>
+            <p class="eyebrow">MY WORKSPACE</p>
+            <h1>Ideas &amp; connections</h1>
+          </div>
+          <div class="toolbar-actions">
+            <button id="connect-button" class="tool-button" type="button" title="Connect notes">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8.5 15.5 15.5 8.5M7 17.5l-1.5 1.5m12-12L19 5M9.2 6.3l-3.9 3.9a4 4 0 0 0 5.7 5.7l1.8-1.8m1.9-3.9 3.9-3.9a4 4 0 0 0-5.7-5.7L11.1 2.4" />
+              </svg>
+              <span>Connect</span>
+            </button>
+            <button id="delete-button" class="icon-button" type="button" title="Remove selected note" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="board" class="board">
+          <svg id="connections" class="connections" aria-hidden="true"></svg>
+          <div id="empty-state" class="empty-state">
+            <div class="empty-pin"></div>
+            <p>Your board is ready</p>
+            <span>Pin your first thought</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
