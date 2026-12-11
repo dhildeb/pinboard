@@ -12,6 +12,7 @@ const boardList = document.querySelector("#board-list");
 const addBoardButton = document.querySelector("#add-board");
 const boardNameInput = document.querySelector("#board-name");
 const boardColors = document.querySelector("#board-colors");
+const boardResizeHandle = document.querySelector("#board-resize");
 
 const STORAGE_KEY = "pinboard-state";
 let boards = [];
@@ -39,6 +40,7 @@ function loadState() {
         })) : [],
         connections: Array.isArray(boardItem.connections) ? boardItem.connections : [],
         color: boardItem.color || "cork",
+        height: boardItem.height || 560,
       }));
       activeBoardId = saved.activeBoardId && boards.some((item) => item.id === saved.activeBoardId)
         ? saved.activeBoardId
@@ -56,6 +58,7 @@ function loadState() {
         id: makeId(),
         name: "My board",
         color: "cork",
+        height: 560,
         notes: migratedNotes,
         connections: Array.isArray(saved.connections) ? saved.connections : [],
       }];
@@ -74,6 +77,7 @@ function loadState() {
     id: makeId(),
     name: "My board",
     color: "cork",
+    height: 560,
     notes: firstNotes,
     connections: [],
   }];
@@ -121,6 +125,8 @@ function applyActiveBoard() {
   const active = currentBoard();
   if (!active) return;
   boardNameInput.value = active.name;
+  board.style.height = `${active.height || 560}px`;
+  board.style.flexBasis = `${active.height || 560}px`;
   board.classList.remove("cork", "sage", "blue", "rose");
   board.classList.add(active.color || "cork");
   board.querySelectorAll(".note").forEach((element) => element.remove());
@@ -151,6 +157,7 @@ function addBoard() {
     id: makeId(),
     name: `Board ${boards.length + 1}`,
     color: "cork",
+    height: 560,
     notes: [],
     connections: [],
   };
@@ -555,6 +562,69 @@ boardColors.addEventListener("click", (event) => {
   });
   renderBoardList();
   saveState();
+});
+boardResizeHandle.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  boardResizeHandle.setPointerCapture(event.pointerId);
+
+  const active = currentBoard();
+  if (!active) return;
+  const startY = event.clientY;
+  const startHeight = board.getBoundingClientRect().height;
+  let pointerY = event.clientY;
+  let draggingBoard = true;
+  let edgeScrollFrame = null;
+  let lastAutoResize = 0;
+
+  function resize(pointerEvent) {
+    pointerY = pointerEvent.clientY;
+    setBoardHeight(startHeight + pointerY - startY);
+  }
+
+  function setBoardHeight(height) {
+    const roundedHeight = Math.round(Math.max(560, Math.min(1800, height)));
+    if (roundedHeight === active.height) return;
+    active.height = roundedHeight;
+    board.style.height = `${roundedHeight}px`;
+    board.style.flexBasis = `${roundedHeight}px`;
+    document.querySelectorAll(".note").forEach(fitNoteText);
+    renderConnections();
+  }
+
+  function edgeScroll(timestamp) {
+    if (!draggingBoard) return;
+
+    const edgeSize = 120;
+    const distanceFromBottom = window.innerHeight - pointerY;
+
+    if (distanceFromBottom >= 0 && distanceFromBottom < edgeSize) {
+      const intensity = 1 - distanceFromBottom / edgeSize;
+      const scrollSpeed = 3 + intensity * 19;
+      window.scrollBy({ top: scrollSpeed, behavior: "auto" });
+
+      if (timestamp - lastAutoResize > 16) {
+        setBoardHeight((active.height || 560) + scrollSpeed);
+        lastAutoResize = timestamp;
+      }
+    }
+
+    edgeScrollFrame = requestAnimationFrame(edgeScroll);
+  }
+
+  function end() {
+    draggingBoard = false;
+    if (edgeScrollFrame) cancelAnimationFrame(edgeScrollFrame);
+    boardResizeHandle.removeEventListener("pointermove", resize);
+    boardResizeHandle.removeEventListener("pointerup", end);
+    boardResizeHandle.removeEventListener("pointercancel", end);
+    saveState();
+  }
+
+  boardResizeHandle.addEventListener("pointermove", resize);
+  boardResizeHandle.addEventListener("pointerup", end);
+  boardResizeHandle.addEventListener("pointercancel", end);
+  edgeScrollFrame = requestAnimationFrame(edgeScroll);
 });
 connectButton.addEventListener("click", () => {
   connectButton.classList.toggle("active");
