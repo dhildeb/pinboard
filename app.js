@@ -134,6 +134,11 @@ function renderBoardList() {
 function applyActiveBoard() {
   const active = currentBoard();
   if (!active) return;
+  notes.forEach((note) => {
+    if (typeof note.yPx !== "number") {
+      note.yPx = ((typeof note.y === "number" ? note.y : 12) / 100) * (active.height || 560);
+    }
+  });
   boardNameInput.value = active.name;
   board.style.height = `${active.height || 560}px`;
   board.style.flexBasis = `${active.height || 560}px`;
@@ -197,14 +202,59 @@ function updateCount() {
 }
 
 function randomPosition() {
-  const used = notes.map((note) => [note.x, note.y]);
+  const boardRect = board.getBoundingClientRect();
+  const boardStyle = getComputedStyle(board);
+  const contentLeft = boardRect.left + parseFloat(boardStyle.borderLeftWidth || "0");
+  const contentTop = boardRect.top + parseFloat(boardStyle.borderTopWidth || "0");
+  const contentWidth = board.clientWidth;
+  const contentHeight = board.clientHeight;
+  const noteWidth = 210;
+  const noteHeight = 155;
+
+  const visibleLeft = Math.max(contentLeft, 0);
+  const visibleRight = Math.min(contentLeft + contentWidth, window.innerWidth);
+  const visibleTop = Math.max(contentTop, 0);
+  const visibleBottom = Math.min(contentTop + contentHeight, window.innerHeight);
+
+  const boardMinLeft = 12;
+  const boardMaxLeft = Math.max(boardMinLeft, contentWidth - noteWidth - 12);
+  const requestedMinLeft = Math.max(boardMinLeft, visibleLeft - contentLeft);
+  const requestedMaxLeft = Math.min(boardMaxLeft, visibleRight - contentLeft - noteWidth - 12);
+  const minLeft = Math.min(requestedMinLeft, boardMaxLeft);
+  const maxLeft = Math.max(minLeft, requestedMaxLeft);
+
+  const boardMinTop = 12;
+  const boardMaxTop = Math.max(boardMinTop, contentHeight - noteHeight - 12);
+  const requestedMinTop = Math.max(boardMinTop, visibleTop - contentTop);
+  const requestedMaxTop = Math.min(boardMaxTop, visibleBottom - contentTop - noteHeight - 12);
+  const minTop = Math.min(requestedMinTop, boardMaxTop);
+  const maxTop = Math.max(minTop, requestedMaxTop);
+
+  const used = notes.map((note) => ({
+    left: ((note.x || 8) / 100) * contentWidth,
+    top: typeof note.yPx === "number"
+      ? note.yPx
+      : ((typeof note.y === "number" ? note.y : 12) / 100) * contentHeight,
+  }));
+
   for (let attempt = 0; attempt < 30; attempt += 1) {
-    const x = 8 + Math.random() * 68;
-    const y = 12 + Math.random() * 62;
-    const tooClose = used.some(([ux, uy]) => Math.abs(ux - x) < 24 && Math.abs(uy - y) < 24);
-    if (!tooClose) return { x, y };
+    const left = minLeft + Math.random() * Math.max(0, maxLeft - minLeft);
+    const top = minTop + Math.random() * Math.max(0, maxTop - minTop);
+    const tooClose = used.some((usedPosition) =>
+      Math.abs(usedPosition.left - left) < 24 &&
+      Math.abs(usedPosition.top - top) < 24
+    );
+    if (!tooClose) {
+      return {
+        x: (left / contentWidth) * 100,
+        yPx: top,
+      };
+    }
   }
-  return { x: 8 + Math.random() * 68, y: 12 + Math.random() * 62 };
+  return {
+    x: (minLeft / contentWidth) * 100,
+    yPx: minTop,
+  };
 }
 
 function addNote() {
@@ -220,7 +270,8 @@ function addNote() {
     id: makeId(),
     text,
     x: position.x,
-    y: position.y,
+    y: position.yPx / (board.clientHeight || 560) * 100,
+    yPx: position.yPx,
     width: 210,
     height: 155,
     rotation: Math.floor(Math.random() * 9) - 4,
@@ -239,7 +290,11 @@ function renderNote(note) {
   element.className = `note ${noteColorName(note.color)}`;
   element.dataset.id = note.id;
   element.style.left = `${note.x}%`;
-  element.style.top = `${note.y}%`;
+  if (typeof note.yPx === "number") {
+    element.style.top = `${note.yPx}px`;
+  } else {
+    element.style.top = `${note.y}%`;
+  }
   element.style.width = `${note.width || 210}px`;
   element.style.height = `${note.height || 155}px`;
   element.style.setProperty("--rotation", `${note.rotation}deg`);
@@ -390,9 +445,10 @@ function startDrag(event) {
     const left = Math.max(12, Math.min(maxX, pointerEvent.clientX - boardRect.left - offsetX));
     const top = Math.max(12, Math.min(maxY, pointerEvent.clientY - boardRect.top - offsetY));
     note.x = (left / boardRect.width) * 100;
+    note.yPx = top;
     note.y = (top / boardRect.height) * 100;
     element.style.left = `${note.x}%`;
-    element.style.top = `${note.y}%`;
+    element.style.top = `${top}px`;
     renderConnections();
   }
 
@@ -598,68 +654,18 @@ noteColors.addEventListener("click", (event) => {
   if (!swatch) return;
   setSelectedNoteColor(swatch.dataset.color);
 });
-boardResizeHandle.addEventListener("pointerdown", (event) => {
-  event.preventDefault();
-  event.stopPropagation();
-  boardResizeHandle.setPointerCapture(event.pointerId);
-
+boardResizeHandle.addEventListener("click", () => {
   const active = currentBoard();
   if (!active) return;
-  const startY = event.clientY;
-  const startHeight = board.getBoundingClientRect().height;
-  let pointerY = event.clientY;
-  let draggingBoard = true;
-  let edgeScrollFrame = null;
-  let lastAutoResize = 0;
-
-  function resize(pointerEvent) {
-    pointerY = pointerEvent.clientY;
-    setBoardHeight(startHeight + pointerY - startY);
-  }
-
-  function setBoardHeight(height) {
-    const roundedHeight = Math.round(Math.max(560, height));
-    if (roundedHeight === active.height) return;
-    active.height = roundedHeight;
-    board.style.height = `${roundedHeight}px`;
-    board.style.flexBasis = `${roundedHeight}px`;
-    document.querySelectorAll(".note").forEach(fitNoteText);
-    renderConnections();
-  }
-
-  function edgeScroll(timestamp) {
-    if (!draggingBoard) return;
-
-    const edgeSize = 120;
-    const distanceFromBottom = window.innerHeight - pointerY;
-
-    if (distanceFromBottom >= 0 && distanceFromBottom < edgeSize) {
-      const intensity = 1 - distanceFromBottom / edgeSize;
-      const scrollSpeed = 3 + intensity * 19;
-      window.scrollBy({ top: scrollSpeed, behavior: "auto" });
-
-      if (timestamp - lastAutoResize > 16) {
-        setBoardHeight((active.height || 560) + scrollSpeed);
-        lastAutoResize = timestamp;
-      }
-    }
-
-    edgeScrollFrame = requestAnimationFrame(edgeScroll);
-  }
-
-  function end() {
-    draggingBoard = false;
-    if (edgeScrollFrame) cancelAnimationFrame(edgeScrollFrame);
-    boardResizeHandle.removeEventListener("pointermove", resize);
-    boardResizeHandle.removeEventListener("pointerup", end);
-    boardResizeHandle.removeEventListener("pointercancel", end);
-    saveState();
-  }
-
-  boardResizeHandle.addEventListener("pointermove", resize);
-  boardResizeHandle.addEventListener("pointerup", end);
-  boardResizeHandle.addEventListener("pointercancel", end);
-  edgeScrollFrame = requestAnimationFrame(edgeScroll);
+  const currentHeight = active.height || 560;
+  const nextHeight = currentHeight + 320;
+  active.height = nextHeight;
+  board.style.height = `${nextHeight}px`;
+  board.style.flexBasis = `${nextHeight}px`;
+  document.querySelectorAll(".note").forEach(fitNoteText);
+  renderConnections();
+  saveState();
+  showToast("Board expanded");
 });
 connectButton.addEventListener("click", () => {
   connectButton.classList.toggle("active");
