@@ -30,6 +30,16 @@
         <div class="composer">
           <label for="note-input">New thought</label>
           <textarea id="note-input" maxlength="180" placeholder="Type something worth remembering..."></textarea>
+          <div class="note-color-section">
+            <span>Note color</span>
+            <div id="note-colors" class="note-colors" aria-label="Sticky note color">
+              <button type="button" class="note-swatch yellow active" data-color="yellow" aria-label="Yellow note"></button>
+              <button type="button" class="note-swatch green" data-color="green" aria-label="Green note"></button>
+              <button type="button" class="note-swatch peach" data-color="peach" aria-label="Peach note"></button>
+              <button type="button" class="note-swatch blue" data-color="blue" aria-label="Blue note"></button>
+              <button type="button" class="note-swatch lavender" data-color="lavender" aria-label="Lavender note"></button>
+            </div>
+          </div>
           <button id="add-note" class="add-button" type="button">
             <span class="plus">+</span>
             <span>Pin to board</span>

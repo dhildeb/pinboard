@@ -28,10 +28,12 @@ button { cursor: pointer; }
 }
 
 .sidebar {
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: 20;
   display: flex;
   flex-direction: column;
+  height: 100vh;
   min-height: 100vh;
   padding: 34px 28px 24px;
   background: #f3efe3;
@@ -170,6 +172,42 @@ button { cursor: pointer; }
 }
 
 .composer textarea::placeholder { color: #aaa393; }
+
+.note-color-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 11px;
+  color: #70695d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.note-colors {
+  display: flex;
+  gap: 7px;
+}
+
+.note-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid rgba(70, 52, 34, 0.18);
+  border-radius: 2px;
+  background: #fff8bb;
+  transform: rotate(-3deg);
+  box-shadow: 0 1px 2px rgba(70, 52, 34, 0.12);
+}
+
+.note-swatch.green { background: #d8e8bc; transform: rotate(2deg); }
+.note-swatch.peach { background: #f7c8b6; transform: rotate(-1deg); }
+.note-swatch.blue { background: #bddce1; transform: rotate(3deg); }
+.note-swatch.lavender { background: #ddd2eb; transform: rotate(-2deg); }
+.note-swatch.active {
+  box-shadow: 0 0 0 2px #f3efe3, 0 0 0 3px #686254;
+}
 
 .add-button {
   width: 100%;
@@ -467,9 +505,11 @@ button { cursor: pointer; }
   animation: pin-in 420ms cubic-bezier(.2,.75,.25,1.15) both;
 }
 
-.note:nth-of-type(3n) { background: #d8e8bc; }
-.note:nth-of-type(4n) { background: #f7c8b6; }
-.note:nth-of-type(5n) { background: #bddce1; }
+.note.yellow { background: #fff8bb; }
+.note.green { background: #d8e8bc; }
+.note.peach { background: #f7c8b6; }
+.note.blue { background: #bddce1; }
+.note.lavender { background: #ddd2eb; }
 
 .note.dragging {
   cursor: grabbing;
@@ -591,6 +631,8 @@ button { cursor: pointer; }
 @media (max-width: 760px) {
   .app-shell { grid-template-columns: 1fr; }
   .sidebar {
+    position: relative;
+    height: auto;
     min-height: auto;
     padding: 18px 20px;
   }

@@ -13,8 +13,10 @@ const addBoardButton = document.querySelector("#add-board");
 const boardNameInput = document.querySelector("#board-name");
 const boardColors = document.querySelector("#board-colors");
 const boardResizeHandle = document.querySelector("#board-resize");
+const noteColors = document.querySelector("#note-colors");
 
 const STORAGE_KEY = "pinboard-state";
+const NOTE_COLORS = ["yellow", "green", "peach", "blue", "lavender"];
 let boards = [];
 let activeBoardId = null;
 let notes = [];
@@ -22,6 +24,12 @@ let connections = [];
 let selectedId = null;
 let connectFromId = null;
 let toastTimer = null;
+let selectedNoteColor = "yellow";
+
+function noteColorName(color) {
+  if (typeof color === "number") return NOTE_COLORS[color] || "yellow";
+  return NOTE_COLORS.includes(color) ? color : "yellow";
+}
 
 function makeId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -37,6 +45,7 @@ function loadState() {
           ...note,
           width: note.width || 210,
           height: note.height || 155,
+          color: noteColorName(note.color),
         })) : [],
         connections: Array.isArray(boardItem.connections) ? boardItem.connections : [],
         color: boardItem.color || "cork",
@@ -53,6 +62,7 @@ function loadState() {
         ...note,
         width: note.width || 210,
         height: note.height || 155,
+        color: noteColorName(note.color),
       }));
       boards = [{
         id: makeId(),
@@ -214,7 +224,7 @@ function addNote() {
     width: 210,
     height: 155,
     rotation: Math.floor(Math.random() * 9) - 4,
-    color: notes.length % 5,
+    color: selectedNoteColor,
   };
   notes.push(note);
   noteInput.value = "";
@@ -226,7 +236,7 @@ function addNote() {
 
 function renderNote(note) {
   const element = document.createElement("article");
-  element.className = "note";
+  element.className = `note ${noteColorName(note.color)}`;
   element.dataset.id = note.id;
   element.style.left = `${note.x}%`;
   element.style.top = `${note.y}%`;
@@ -441,7 +451,27 @@ function selectNote(id) {
   document.querySelectorAll(".note").forEach((element) => {
     element.classList.toggle("selected", element.dataset.id === id);
   });
+  const note = notes.find((item) => item.id === id);
+  if (note) setSelectedNoteColor(noteColorName(note.color), false);
   updateCount();
+}
+
+function setSelectedNoteColor(color, updateSelectedNote = true) {
+  selectedNoteColor = noteColorName(color);
+  noteColors.querySelectorAll(".note-swatch").forEach((swatch) => {
+    swatch.classList.toggle("active", swatch.dataset.color === selectedNoteColor);
+  });
+  if (updateSelectedNote && selectedId) {
+    const note = notes.find((item) => item.id === selectedId);
+    if (!note) return;
+    note.color = selectedNoteColor;
+    const element = document.querySelector(`.note[data-id="${selectedId}"]`);
+    if (element) {
+      NOTE_COLORS.forEach((name) => element.classList.remove(name));
+      element.classList.add(selectedNoteColor);
+    }
+    saveState();
+  }
 }
 
 function handlePinClick(id) {
@@ -563,6 +593,11 @@ boardColors.addEventListener("click", (event) => {
   renderBoardList();
   saveState();
 });
+noteColors.addEventListener("click", (event) => {
+  const swatch = event.target.closest(".note-swatch");
+  if (!swatch) return;
+  setSelectedNoteColor(swatch.dataset.color);
+});
 boardResizeHandle.addEventListener("pointerdown", (event) => {
   event.preventDefault();
   event.stopPropagation();
@@ -583,7 +618,7 @@ boardResizeHandle.addEventListener("pointerdown", (event) => {
   }
 
   function setBoardHeight(height) {
-    const roundedHeight = Math.round(Math.max(560, Math.min(1800, height)));
+    const roundedHeight = Math.round(Math.max(560, height));
     if (roundedHeight === active.height) return;
     active.height = roundedHeight;
     board.style.height = `${roundedHeight}px`;
