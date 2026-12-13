@@ -22,6 +22,7 @@ let activeBoardId = null;
 let notes = [];
 let connections = [];
 let selectedId = null;
+let selectedConnection = null;
 let connectFromId = null;
 let toastTimer = null;
 let selectedNoteColor = "yellow";
@@ -105,6 +106,8 @@ function syncActiveBoard() {
   activeBoardId = active.id;
   notes = active.notes;
   connections = active.connections;
+  selectedId = null;
+  selectedConnection = null;
 }
 
 function syncActiveBoardData() {
@@ -121,14 +124,60 @@ function currentBoard() {
 function renderBoardList() {
   boardList.innerHTML = "";
   boards.forEach((boardItem) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `board-list-item${boardItem.id === activeBoardId ? " active" : ""}`;
-    button.innerHTML = `<span class="board-list-dot ${boardItem.color || "cork"}"></span><span></span>`;
-    button.querySelector("span:last-child").textContent = boardItem.name;
-    button.addEventListener("click", () => switchBoard(boardItem.id));
-    boardList.appendChild(button);
+    const item = document.createElement("div");
+    item.className = `board-list-item${boardItem.id === activeBoardId ? " active" : ""}`;
+
+    const selectButton = document.createElement("button");
+    selectButton.type = "button";
+    selectButton.className = "board-select";
+    selectButton.innerHTML = `<span class="board-list-dot ${boardItem.color || "cork"}"></span><span></span>`;
+    selectButton.querySelector("span:last-child").textContent = boardItem.name;
+    selectButton.addEventListener("click", () => switchBoard(boardItem.id));
+
+    const deleteButtonElement = document.createElement("button");
+    deleteButtonElement.type = "button";
+    deleteButtonElement.className = "board-delete";
+    deleteButtonElement.title = `Delete ${boardItem.name}`;
+    deleteButtonElement.setAttribute("aria-label", `Delete ${boardItem.name}`);
+    deleteButtonElement.textContent = "×";
+    deleteButtonElement.addEventListener("click", (event) => {
+      event.stopPropagation();
+      deleteBoard(boardItem.id);
+    });
+
+    item.append(selectButton, deleteButtonElement);
+    boardList.appendChild(item);
   });
+}
+
+function deleteBoard(id) {
+  const boardItem = boards.find((item) => item.id === id);
+  if (!boardItem) return;
+  if (!window.confirm(`Delete "${boardItem.name}"?`)) return;
+
+  syncActiveBoardData();
+  const removedActiveBoard = id === activeBoardId;
+  boards = boards.filter((item) => item.id !== id);
+
+  if (!boards.length) {
+    boards = [{
+      id: makeId(),
+      name: "My board",
+      color: "cork",
+      height: 560,
+      notes: [],
+      connections: [],
+    }];
+  }
+
+  if (removedActiveBoard || !boards.some((item) => item.id === activeBoardId)) {
+    activeBoardId = boards[0].id;
+  }
+  syncActiveBoard();
+  saveState();
+  renderBoardList();
+  applyActiveBoard();
+  showToast("Board deleted");
 }
 
 function applyActiveBoard() {
@@ -147,6 +196,7 @@ function applyActiveBoard() {
   board.querySelectorAll(".note").forEach((element) => element.remove());
   notes.forEach(renderNote);
   selectedId = null;
+  selectedConnection = null;
   connectFromId = null;
   connectButton.classList.remove("active");
   boardColors.querySelectorAll(".color-swatch").forEach((swatch) => {
@@ -198,7 +248,10 @@ function updateCount() {
   const count = notes.length;
   noteCount.textContent = `${count} ${count === 1 ? "note" : "notes"}`;
   emptyState.hidden = count > 0;
-  deleteButton.disabled = !selectedId;
+  deleteButton.disabled = !selectedId && !selectedConnection;
+  deleteButton.title = selectedConnection
+    ? "Remove selected connection"
+    : "Remove selected note";
 }
 
 function randomPosition() {
@@ -504,8 +557,12 @@ function startResize(event, note, element) {
 
 function selectNote(id) {
   selectedId = id;
+  selectedConnection = null;
   document.querySelectorAll(".note").forEach((element) => {
     element.classList.toggle("selected", element.dataset.id === id);
+  });
+  document.querySelectorAll(".connection-line").forEach((element) => {
+    element.classList.remove("selected");
   });
   const note = notes.find((item) => item.id === id);
   if (note) setSelectedNoteColor(noteColorName(note.color), false);
@@ -563,12 +620,26 @@ function handleConnectionSelection(id) {
 }
 
 function removeSelected() {
+  if (selectedConnection) {
+    connections = connections.filter((pair) =>
+      !((pair.from === selectedConnection.from && pair.to === selectedConnection.to) ||
+        (pair.to === selectedConnection.from && pair.from === selectedConnection.to))
+    );
+    selectedConnection = null;
+    renderConnections();
+    updateCount();
+    saveState();
+    showToast("Connection removed");
+    return;
+  }
+
   if (!selectedId) return;
   notes = notes.filter((note) => note.id !== selectedId);
   connections = connections.filter((pair) => pair.from !== selectedId && pair.to !== selectedId);
   const element = document.querySelector(`.note[data-id="${selectedId}"]`);
   if (element) element.remove();
   selectedId = null;
+  selectedConnection = null;
   connectFromId = null;
   connectButton.classList.remove("active");
   renderConnections();
@@ -579,9 +650,11 @@ function removeSelected() {
 
 function clearBoard() {
   if (!notes.length) return;
+  if (!window.confirm("Clear all notes from this board?")) return;
   notes = [];
   connections = [];
   selectedId = null;
+  selectedConnection = null;
   connectFromId = null;
   document.querySelectorAll(".note").forEach((element) => element.remove());
   connectButton.classList.remove("active");
@@ -607,9 +680,44 @@ function renderConnections() {
     const x2 = toRect.left - boardRect.left + toRect.width / 2;
     const y2 = toRect.top - boardRect.top;
     const curve = Math.abs(y2 - y1) * 0.15 + 20;
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", `M ${x1} ${y1} C ${x1} ${y1 - curve}, ${x2} ${y2 - curve}, ${x2} ${y2}`);
-    connectionsSvg.appendChild(path);
+    const d = `M ${x1} ${y1} C ${x1} ${y1 - curve}, ${x2} ${y2 - curve}, ${x2} ${y2}`;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    line.setAttribute("d", d);
+    line.setAttribute("class", "connection-line");
+    if (selectedConnection &&
+      ((selectedConnection.from === pair.from && selectedConnection.to === pair.to) ||
+        (selectedConnection.to === pair.from && selectedConnection.from === pair.to))) {
+      line.classList.add("selected");
+    }
+
+    const hitArea = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    hitArea.setAttribute("d", d);
+    hitArea.setAttribute("class", "connection-hit");
+    hitArea.setAttribute("role", "button");
+    hitArea.setAttribute("tabindex", "0");
+    hitArea.setAttribute("aria-label", "Select connection");
+    hitArea.addEventListener("click", (event) => {
+      event.stopPropagation();
+      selectedId = null;
+      selectedConnection = { from: pair.from, to: pair.to };
+      document.querySelectorAll(".note").forEach((element) => element.classList.remove("selected"));
+      renderConnections();
+      updateCount();
+      showToast("Connection selected");
+    });
+    hitArea.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        selectedId = null;
+        selectedConnection = { from: pair.from, to: pair.to };
+        document.querySelectorAll(".note").forEach((element) => element.classList.remove("selected"));
+        renderConnections();
+        updateCount();
+      }
+    });
+
+    connectionsSvg.appendChild(line);
+    connectionsSvg.appendChild(hitArea);
   });
 }
 
@@ -676,9 +784,19 @@ connectButton.addEventListener("click", () => {
 board.addEventListener("click", (event) => {
   if (event.target === board || event.target === connectionsSvg) {
     selectedId = null;
+    selectedConnection = null;
     document.querySelectorAll(".note").forEach((element) => element.classList.remove("selected"));
+    document.querySelectorAll(".connection-line").forEach((element) => element.classList.remove("selected"));
     updateCount();
   }
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "Delete" && event.key !== "Backspace") return;
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+  if (!selectedId && !selectedConnection) return;
+  event.preventDefault();
+  removeSelected();
 });
 
 window.addEventListener("resize", () => {
